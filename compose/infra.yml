@@ -18,13 +18,20 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Sem isso a imagem grava em /tmp/kafka-logs, fora do volume, e o log de
+      # ordens (fonte da verdade do motor, ADR-004) some ao recriar o container.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
     ports: ["29092:29092"]
     volumes: [kafka-data:/var/lib/kafka/data]
+    # A checagem abre uma JVM (~2 s de CPU). A cada 5 s, ela sozinha consumia
+    # mais de 1 CPU com o sistema parado: rápida só na subida, depois a cada 30 s.
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
-      interval: 5s
-      timeout: 10s
-      retries: 20
+      interval: 30s
+      start_period: 90s
+      start_interval: 3s
+      timeout: 30s # a JVM da checagem demora a subir numa máquina carregada
+      retries: 5
 
   # Cria os tópicos uma vez. retention.ms=-1: o log de ordens é a fonte da
   # verdade do motor (Event Sourcing) e não pode expirar.
@@ -42,11 +49,14 @@ services:
 
   postgres:
     image: postgres:16-alpine
+    # PG_SYNC_COMMIT=off só para isolar o custo do disco no teste de carga
+    # (docs/TESTES.md): o COMMIT deixa de esperar o fsync do WAL.
+    command: ["postgres", "-c", "synchronous_commit=${PG_SYNC_COMMIT:-on}", "-c", "max_connections=200"]
     environment:
       POSTGRES_USER: exchange
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-exchange}
       POSTGRES_DB: exchange
-    ports: ["5432:5432"]
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
     volumes:
       - ./migrations:/docker-entrypoint-initdb.d:ro
       - pg-data:/var/lib/postgresql/data
@@ -58,6 +68,8 @@ services:
   redis:
     image: redis:7.4-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    # Só em localhost: usado pelos testes de integração (TEST_REDIS_ADDR).
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
