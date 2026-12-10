@@ -4,9 +4,11 @@ x-go-service: &go-service
   restart: unless-stopped
   healthcheck:
     test: ["CMD", "/app", "healthcheck"]
-    interval: 5s
+    interval: 10s
+    start_period: 30s
+    start_interval: 1s
     timeout: 3s
-    retries: 10
+    retries: 3
   environment: &go-env
     KAFKA_BROKERS: kafka:9092
     DATABASE_URL: postgres://exchange:${POSTGRES_PASSWORD:-exchange}@postgres:5432/exchange
@@ -21,6 +23,7 @@ services:
       <<: *go-env
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
       MAX_OUTBOX_BACKLOG: ${MAX_OUTBOX_BACKLOG:-5000}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-demo}
     deploy: { replicas: 2 }
     depends_on:
       postgres: { condition: service_healthy }
