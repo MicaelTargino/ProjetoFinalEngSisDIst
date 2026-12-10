@@ -1,6 +1,6 @@
 # ADR-002: Cotações com consistência eventual via CQRS (disponibilidade na leitura)
 
-- **Status:** aceito
+- **Status:** aceito e validado (Entrega 3)
 - **Data:** 06/11/2026
 
 ## Contexto
@@ -43,3 +43,15 @@ Separar escrita e leitura (**CQRS**) e tratar a leitura como **AP**:
 - Teste `TestCacheIgnoresStaleAndDuplicateQuotes` e `TestApplyScriptIsMonotonicAndPublishes` (Redis real).
 - Teste manual: com o Redis desligado, a API deve responder 200 com `X-Quote-Stale: true`.
 - Teste de partição com Toxiproxy (Entrega 3).
+
+## Resultados (Entrega 3)
+
+| Validação | Resultado |
+| --- | --- |
+| `TestCacheIgnoresStaleAndDuplicateQuotes`, `TestHubDropsSlowClientWithoutBlocking` | Passam |
+| `TestApplyScriptIsMonotonicAndPublishes`, `TestConcurrentApplyKeepsHighestSeq` (Redis real) | Passam: duas réplicas aplicando as mesmas 500 negociações terminam no maior seq, e cada negociação é contada uma vez no volume |
+| `make chaos-partition`, Redis isolado da rede | `GET /api/quotes` responde **200** com `X-Quote-Source: local-cache` e `X-Quote-Stale: true`; ordens continuam aceitas; ao voltar, a visão alcança o log em ~0,4 s, sem pular a negociação feita durante a partição |
+| Atraso da cotação (`quote_propagation_seconds`) | p95 entre **365 e 450 ms** a 100–200 ordens/s com disco real (meta: < 500 ms). Acima da saturação do banco, passa da meta (ver TESTES.md) |
+| `make verify` depois de cada teste | Cotação no Redis igual à última negociação do log em todos os ativos |
+
+**Mudança em relação ao previsto:** o teste de partição usa `docker network disconnect` em vez do Toxiproxy (ADR-007). A reconstrução da visão a partir do tópico `trades` depois de um reinício do Redis não foi implementada: como o projetor só confirma o offset depois de aplicar, nenhuma negociação se perde enquanto o Redis está fora, mas um Redis reiniciado vazio só volta a ter a cotação de um ativo na próxima negociação dele.
