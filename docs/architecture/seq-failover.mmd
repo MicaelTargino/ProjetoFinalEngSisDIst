@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant KO as Kafka (orders, partição 2)
+    participant E1 as Motor 1 (dono)
+    participant E2 as Motor 2
+    participant KT as Kafka (trades)
+
+    KO->>E1: ordens offsets 0..999
+    E1->>KT: negociações
+    E1->>KO: commit offset 1000
+    Note over E1: processo cai
+    Note over KO,E2: rebalance do grupo (sessão expira)<br/>ativos da partição 2 ficam sem execução
+    KO->>E2: partição 2 atribuída, commit = 1000
+    E2->>KO: lê desde o offset 0
+    Note over E2: offsets 0..999: replay silencioso<br/>(reconstrói o livro, nada é publicado)
+    KO->>E2: offsets >= 1000
+    E2->>KT: negociações com IDs determinísticos<br/>(duplicatas são descartadas pelos consumidores)
