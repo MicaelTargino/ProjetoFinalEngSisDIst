@@ -12,12 +12,12 @@ digraph C4Containers {
   kong [pos="6.0,9.7!", fillcolor="#438DD5", label=<<b>API Gateway</b><br/><font point-size="9">[Kong 3.8, DB-less]</font><br/><font point-size="10">JWT, rate limit, correlation ID</font>>];
   obs [pos="10.6,9.7!", fillcolor="#6C8EBF", label=<<b>Observabilidade</b><br/><font point-size="9">[Prometheus, Grafana, Jaeger]</font><br/><font point-size="10">coleta /metrics de todos<br/>os serviços e do Kong</font>>];
   naive [pos="1.9,7.6!", fillcolor="#8FB8E0", fontcolor="#1a1a1a", label=<<b>Naive Service</b><br/><font point-size="9">[Go, 3 réplicas]</font><br/><font point-size="10">Grupo de controle do<br/>experimento (sem coordenação)</font>>];
-  orders [pos="6.0,7.6!", fillcolor="#438DD5", label=<<b>Order Service</b><br/><font point-size="9">[Go, 2 réplicas]</font><br/><font point-size="10">Valida, reserva saldo (ACID),<br/>outbox, liquidação</font>>];
-  quotes [pos="10.0,7.6!", fillcolor="#438DD5", label=<<b>Quote Service</b><br/><font point-size="9">[Go, 2 réplicas]</font><br/><font point-size="10">Visão materializada,<br/>REST e WebSocket</font>>];
+  orders [pos="6.0,7.6!", fillcolor="#438DD5", label=<<b>Order Service</b><br/><font point-size="9">[Go, 2 réplicas]</font><br/><font point-size="10">Valida JWT de novo, reserva saldo<br/>(ACID), outbox, liquidação em<br/>lote com DLQ, load shedding</font>>];
+  quotes [pos="10.0,7.6!", fillcolor="#438DD5", label=<<b>Quote Service</b><br/><font point-size="9">[Go, 2 réplicas]</font><br/><font point-size="10">Visão materializada (Lua),<br/>REST e WebSocket,<br/>cache local se o Redis cair</font>>];
   redis [pos="13.9,7.6!", shape=cylinder, fillcolor="#2E6DA4", label=<<b>Redis 7</b><br/><font point-size="10">cotações + Pub/Sub</font>>];
-  pg [pos="1.9,5.4!", shape=cylinder, fillcolor="#2E6DA4", label=<<b>PostgreSQL 16</b><br/><font point-size="10">carteiras, ordens,<br/>outbox, liquidação</font>>];
+  pg [pos="1.9,5.4!", shape=cylinder, fillcolor="#2E6DA4", label=<<b>PostgreSQL 16</b><br/><font point-size="10">carteiras, ordens, outbox,<br/>liquidação, DLQ</font>>];
   kafka_orders [pos="6.0,5.4!", shape=cylinder, fillcolor="#2E6DA4", label=<<b>Kafka: orders</b><br/><font point-size="10">6 partições, chave = ativo<br/>log imutável</font>>];
-  engine [pos="6.0,3.3!", fillcolor="#1168BD", label=<<b>Matching Engine</b><br/><font point-size="9">[Go, 3 réplicas]</font><br/><font point-size="10">Dono único das partições;<br/>casa ordens em sequência</font>>];
+  engine [pos="6.0,3.3!", fillcolor="#1168BD", label=<<b>Matching Engine</b><br/><font point-size="9">[Go, 3 réplicas]</font><br/><font point-size="10">Dono único das partições;<br/>replay do log ao assumir;<br/>casa ordens em sequência</font>>];
   kafka_trades [pos="10.0,3.3!", shape=cylinder, fillcolor="#2E6DA4", label=<<b>Kafka: trades</b><br/><font point-size="10">negociações com seq<br/>por ativo</font>>];
 
   trader -> kong [label="HTTPS / WSS"];
@@ -30,6 +30,6 @@ digraph C4Containers {
   quotes -> redis [label="Lua + Pub/Sub"];
   kafka_orders -> engine [label="consumer group\n(1 dono por partição)"];
   engine -> kafka_trades [label="publica negociações"];
-  kafka_trades -> orders [label="liquidação\nidempotente"];
+  kafka_trades -> orders [label="liquidação em lote\nidempotente"];
   kafka_trades -> quotes [label="atualiza\ncotação"];
 }
