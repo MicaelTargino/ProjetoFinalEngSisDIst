@@ -1,0 +1,36 @@
+sequenceDiagram
+    autonumber
+    actor T as Trader
+    participant K as Kong
+    participant O as Order Svc
+    participant P as Postgres
+    participant KO as orders
+    participant E as Engine
+    participant KT as trades
+    participant Q as Quote Svc
+    participant R as Redis
+
+    T->>K: POST /api/orders
+    K->>K: JWT + rate limit
+    K->>O: encaminha
+    O->>O: valida JWT (Zero Trust)
+    O->>P: tx: ordem + reserva + outbox
+    O-->>T: 202 Accepted
+    loop relay (20 ms)
+        O->>P: lê outbox (SKIP LOCKED)
+        O->>KO: produce (chave=ativo)
+        O->>P: DELETE outbox
+    end
+    KO->>E: partição (dono único)
+    E->>E: casa ordens, seq++
+    E->>KT: negociações
+    E->>KO: commit offset
+    par liquidação
+        KT->>O: trade
+        O->>P: liquida (dedupe)
+    and cotação
+        KT->>Q: trade
+        Q->>R: Lua (seq) + PUBLISH
+        R-->>Q: Pub/Sub
+        Q-->>T: WebSocket
+    end
