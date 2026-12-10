@@ -1,0 +1,61 @@
+### make chaos-engine
+Teste de queda do motor
+  exchange-matching-engine-2 morto com SIGKILL; aguardando as outras instâncias assumirem...
+  [OK]    as 6 partições têm dono de novo em 14,0 s (meta: < 15 s)
+  [OK]    exchange-matching-engine-2 voltou e recebeu partições de novo em 8 s (cooperative sticky: as outras mantêm as suas)
+
+1. Log de negociações (tópico trades)
+  [OK  ] ADA     1880 negociações, seq 1..1880 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] AVAX    1898 negociações, seq 1..1898 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] BTC     1789 negociações, seq 1..1789 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] DOGE    1832 negociações, seq 1..1832 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] DOT     2226 negociações, seq 1..2226 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] ETH     1855 negociações, seq 1..1855 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] LINK    1849 negociações, seq 1..1849 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] LTC     1734 negociações, seq 1..1734 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] SOL     1796 negociações, seq 1..1796 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] UFPB       2 negociações, seq 1..2 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] XRP     1848 negociações, seq 1..1848 sem lacunas (0 republicadas com o mesmo ID)
+2. Liquidação (PostgreSQL)
+  [OK  ] ADA     1880 liquidadas uma única vez (log: 1880)
+  [OK  ] AVAX    1898 liquidadas uma única vez (log: 1898)
+  [OK  ] BTC     1789 liquidadas uma única vez (log: 1789)
+  [OK  ] DOGE    1832 liquidadas uma única vez (log: 1832)
+  [OK  ] DOT     2226 liquidadas uma única vez (log: 2226)
+  [OK  ] ETH     1855 liquidadas uma única vez (log: 1855)
+  [OK  ] LINK    1849 liquidadas uma única vez (log: 1849)
+  [OK  ] LTC     1734 liquidadas uma única vez (log: 1734)
+  [OK  ] SOL     1796 liquidadas uma única vez (log: 1796)
+  [OK  ] UFPB       2 liquidadas uma única vez (log: 2)
+  [OK  ] XRP     1848 liquidadas uma única vez (log: 1848)
+3. Cotação (Redis) igual à última negociação do log
+  [OK  ] ADA   Redis: seq 1880 preço 250 | log: seq 1880 preço 250
+  [OK  ] AVAX  Redis: seq 1898 preço 18045 | log: seq 1898 preço 18045
+  [OK  ] BTC   Redis: seq 1789 preço 34965000 | log: seq 1789 preço 34965000
+  [OK  ] DOGE  Redis: seq 1832 preço 64 | log: seq 1832 preço 64
+  [OK  ] DOT   Redis: seq 2226 preço 4000 | log: seq 2226 preço 4000
+  [OK  ] ETH   Redis: seq 1855 preço 1802700 | log: seq 1855 preço 1802700
+  [OK  ] LINK  Redis: seq 1849 preço 7016 | log: seq 1849 preço 7016
+  [OK  ] LTC   Redis: seq 1734 preço 44885 | log: seq 1734 preço 44885
+  [OK  ] SOL   Redis: seq 1796 preço 89730 | log: seq 1796 preço 89730
+  [OK  ] UFPB  Redis: seq 2 preço 4727 | log: seq 2 preço 4727
+  [OK  ] XRP   Redis: seq 1848 preço 300 | log: seq 1848 preço 300
+4. Carteiras
+  [OK  ] 0 carteiras com saldo negativo
+  [OK  ] ADA   oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] AVAX  oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] BRL   oferta inicial 2020000400000000, soma atual 2020000400000000
+  [OK  ] BTC   oferta inicial 2020000004000, soma atual 2020000004000
+  [OK  ] DOGE  oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] DOT   oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] ETH   oferta inicial 2020000004000, soma atual 2020000004000
+  [OK  ] LINK  oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] LTC   oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] SOL   oferta inicial 2020000004000, soma atual 2020000004000
+  [OK  ] UFPB  oferta inicial 4000, soma atual 4000
+  [OK  ] XRP   oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] saldo bloqueado = reservas das ordens abertas (0 carteiras divergentes)
+  [OK  ] outbox vazio (0 eventos pendentes)
+
+18709 negociações no log, 0 cópias republicadas descartadas pelos consumidores.
+Todos os invariantes valem.
