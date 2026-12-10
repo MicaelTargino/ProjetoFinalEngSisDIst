@@ -1,6 +1,6 @@
 # ADR-003: Reserva de saldo ACID e publicação com Transactional Outbox
 
-- **Status:** aceito
+- **Status:** aceito e validado (Entrega 3)
 - **Data:** 06/11/2026
 
 ## Contexto
@@ -54,5 +54,18 @@ ou foi publicada sem existir.
 
 ## Validação
 
-Testes de integração com PostgreSQL real (executados): `TestConcurrentReservationsNeverOverspend`,
+Testes de integração com PostgreSQL real: `TestConcurrentReservationsNeverOverspend`,
 `TestIdempotencyKeyReservesOnce` e `TestSettlementIsCorrectAndIdempotent`.
+
+## Resultados (Entrega 3)
+
+| Validação | Resultado |
+| --- | --- |
+| `TestConcurrentReservationsNeverOverspend`: 200 ordens simultâneas de R$ 10 para quem tem R$ 500 | Exatamente 50 aceitas, 150 recusadas, saldo final 0 |
+| `TestIdempotencyKeyReservesOnce`: 20 requisições simultâneas com a mesma chave | Uma ordem criada, uma reserva, as 20 respostas com o mesmo ID |
+| `TestSettlementIsCorrectAndIdempotent` e `TestSettleBatchCountsEachTradeOnce` | Liquidação correta (inclusive a devolução da diferença de preço ao comprador) e repetição sem efeito |
+| `make chaos-partition`, Kafka isolado | 210 ordens aceitas e guardadas no outbox; acima de 200 pendentes, **190 recusadas com 503** (load shedding); ao voltar, o outbox esvazia em ~5 s e nenhuma ordem se perde |
+| `make chaos-partition`, PostgreSQL isolado | Ordens recusadas com **503** em até 3 s (prazo por requisição); cotações continuam no ar |
+| `make verify` | Soma de cada ativo igual à oferta inicial, nenhum saldo negativo, saldo bloqueado igual às reservas das ordens abertas |
+
+**Mudança em relação ao previsto:** a liquidação passou a ser em lote, com DLQ para erros permanentes (ADR-006), depois que o teste de carga mostrou o consumidor de uma transação por negociação acumulando milhares de negociações de atraso.
