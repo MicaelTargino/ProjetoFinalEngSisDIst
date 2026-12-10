@@ -1,0 +1,65 @@
+### make chaos-engine (segunda rodada, com o motor registrando a duração do replay)
+Teste de queda do motor
+  exchange-matching-engine-2 morto com SIGKILL; aguardando as outras instâncias assumirem...
+  [FALHA] failover levou 17,1 s (meta: < 15 s)
+  [OK]    exchange-matching-engine-2 voltou e recebeu partições de novo em 9 s (cooperative sticky: as outras mantêm as suas)
+
+1. Log de negociações (tópico trades)
+  [OK  ] ADA       65 negociações, seq 1..65 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] AVAX      92 negociações, seq 1..92 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] BTC       79 negociações, seq 1..79 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] DOGE      94 negociações, seq 1..94 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] DOT       95 negociações, seq 1..95 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] ETH       85 negociações, seq 1..85 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] LINK      71 negociações, seq 1..71 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] LTC       82 negociações, seq 1..82 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] SOL       85 negociações, seq 1..85 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] UFPB       1 negociações, seq 1..1 sem lacunas (0 republicadas com o mesmo ID)
+  [OK  ] XRP       73 negociações, seq 1..73 sem lacunas (0 republicadas com o mesmo ID)
+2. Liquidação (PostgreSQL)
+  [OK  ] ADA       65 liquidadas uma única vez (log: 65)
+  [OK  ] AVAX      92 liquidadas uma única vez (log: 92)
+  [OK  ] BTC       79 liquidadas uma única vez (log: 79)
+  [OK  ] DOGE      94 liquidadas uma única vez (log: 94)
+  [OK  ] DOT       95 liquidadas uma única vez (log: 95)
+  [OK  ] ETH       85 liquidadas uma única vez (log: 85)
+  [OK  ] LINK      71 liquidadas uma única vez (log: 71)
+  [OK  ] LTC       82 liquidadas uma única vez (log: 82)
+  [OK  ] SOL       85 liquidadas uma única vez (log: 85)
+  [OK  ] UFPB       1 liquidadas uma única vez (log: 1)
+  [OK  ] XRP       73 liquidadas uma única vez (log: 73)
+3. Cotação (Redis) igual à última negociação do log
+  [OK  ] ADA   Redis: seq 65 preço 254 | log: seq 65 preço 254
+  [OK  ] AVAX  Redis: seq 92 preço 18027 | log: seq 92 preço 18027
+  [OK  ] BTC   Redis: seq 79 preço 35070000 | log: seq 79 preço 35070000
+  [OK  ] DOGE  Redis: seq 94 preço 60 | log: seq 94 preço 60
+  [OK  ] DOT   Redis: seq 95 preço 4004 | log: seq 95 preço 4004
+  [OK  ] ETH   Redis: seq 85 preço 1797300 | log: seq 85 preço 1797300
+  [OK  ] LINK  Redis: seq 71 preço 6988 | log: seq 71 preço 6988
+  [OK  ] LTC   Redis: seq 82 preço 44977 | log: seq 82 preço 44977
+  [OK  ] SOL   Redis: seq 85 preço 89685 | log: seq 85 preço 89685
+  [OK  ] UFPB  Redis: seq 1 preço 4290 | log: seq 1 preço 4290
+  [OK  ] XRP   Redis: seq 73 preço 296 | log: seq 73 preço 296
+4. Carteiras
+  [OK  ] 0 carteiras com saldo negativo
+  [OK  ] ADA   oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] AVAX  oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] BRL   oferta inicial 2020000400000000, soma atual 2020000400000000
+  [OK  ] BTC   oferta inicial 2020000004000, soma atual 2020000004000
+  [OK  ] DOGE  oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] DOT   oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] ETH   oferta inicial 2020000004000, soma atual 2020000004000
+  [OK  ] LINK  oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] LTC   oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] SOL   oferta inicial 2020000004000, soma atual 2020000004000
+  [OK  ] UFPB  oferta inicial 4000, soma atual 4000
+  [OK  ] XRP   oferta inicial 2000000000000, soma atual 2000000000000
+  [OK  ] saldo bloqueado = reservas das ordens abertas (0 carteiras divergentes)
+  [OK  ] outbox vazio (0 eventos pendentes)
+
+822 negociações no log, 0 cópias republicadas descartadas pelos consumidores.
+Todos os invariantes valem.
+
+### replay nas instâncias que assumiram partições (logs do matching-engine)
+exchange-matching-engine-1 {"time":"2026-12-10T18:01:18.202445875Z","level":"INFO","msg":"replay concluído","service":"matching-engine","partition":4,"orders":252,"seconds":0.108978462}
+exchange-matching-engine-2 {"time":"2026-12-10T18:01:41.761832974Z","level":"INFO","msg":"replay concluído","service":"matching-engine","partition":4,"orders":252,"seconds":0.197181103}

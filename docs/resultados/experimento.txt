@@ -1,0 +1,5 @@
+### make experiment
+Experimento de atualização perdida: 3000 negociações, 50 clientes concorrentes, 3 réplicas
+  RESULTADO modo=naive aceitas=3000 preço=35000198 esperado=35003000 perdidas=2802" source=console
+  RESULTADO modo=atomic aceitas=3000 preço=35003000 esperado=35003000 perdidas=0" source=console
+  arquitetura proposta: ver 'make verify' (preço do Redis = última negociação do log, seq sem lacunas)

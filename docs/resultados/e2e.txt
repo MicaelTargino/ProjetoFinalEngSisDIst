@@ -1,0 +1,6 @@
+### make test-e2e
+=== RUN   TestConcurrentOrdersKeepInvariants
+    invariants_test.go:120: 381 negociações de DOT liquidadas
+--- PASS: TestConcurrentOrdersKeepInvariants (16.53s)
+PASS
+ok  	github.com/equipe-sd/exchange/test/e2e	16.549s

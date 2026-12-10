@@ -1,0 +1,66 @@
+=== 50 ordens/s
+Taxa pedida: 50 ordens/s por 30s
+Ordens aceitas: 1501 (39/s), recusadas: 0
+Iterações descartadas (k6 sem VU livre): 311
+POST /api/orders  p50 54.5 ms  p95 3542.8 ms  p99 5131.1 ms
+GET /api/quotes   p95 528.9 ms
+WebSocket: 17380 cotações recebidas, idade p95 645 ms
+time="2026-12-10T17:13:16Z" level=error msg="thresholds on metrics 'http_req_duration{scenario:orders}, http_req_duration{scenario:quotes}' have been crossed"
+Métricas internas na janela do teste (44s):
+  propagação da cotação p95 (ms): 499.7
+  propagação da cotação p99 (ms): 915.6
+  espera no motor p95 (ms):       367.3
+  latência no Kong p95 (ms):      3412.7
+=== 100 ordens/s
+Taxa pedida: 100 ordens/s por 30s
+Ordens aceitas: 3003 (99/s), recusadas: 0
+Iterações descartadas (k6 sem VU livre): 101
+POST /api/orders  p50 137.3 ms  p95 575.0 ms  p99 843.8 ms
+GET /api/quotes   p95 365.1 ms
+WebSocket: 38338 cotações recebidas, idade p95 469 ms
+time="2026-12-10T17:14:07Z" level=error msg="thresholds on metrics 'http_req_duration{scenario:orders}, http_req_duration{scenario:quotes}' have been crossed"
+Métricas internas na janela do teste (37s):
+  propagação da cotação p95 (ms): 365.3
+  propagação da cotação p99 (ms): 473.6
+  espera no motor p95 (ms):       186.8
+  latência no Kong p95 (ms):      455.2
+=== 150 ordens/s
+Taxa pedida: 150 ordens/s por 30s
+Ordens aceitas: 3912 (117/s), recusadas: 0
+Iterações descartadas (k6 sem VU livre): 1373
+POST /api/orders  p50 818.1 ms  p95 2336.1 ms  p99 4508.2 ms
+GET /api/quotes   p95 1039.3 ms
+WebSocket: 50366 cotações recebidas, idade p95 3400 ms
+time="2026-12-10T17:15:08Z" level=error msg="thresholds on metrics 'http_req_duration{scenario:orders}, http_req_duration{scenario:quotes}' have been crossed"
+Métricas internas na janela do teste (40s):
+  propagação da cotação p95 (ms): 1228.5
+  propagação da cotação p99 (ms): 2245.7
+  espera no motor p95 (ms):       225.6
+  latência no Kong p95 (ms):      1816.82
+=== 200 ordens/s
+Taxa pedida: 200 ordens/s por 30s
+Ordens aceitas: 5982 (188/s), recusadas: 0
+Iterações descartadas (k6 sem VU livre): 156
+POST /api/orders  p50 276.7 ms  p95 863.6 ms  p99 1106.1 ms
+GET /api/quotes   p95 499.1 ms
+WebSocket: 75789 cotações recebidas, idade p95 645 ms
+time="2026-12-10T17:16:01Z" level=error msg="thresholds on metrics 'http_req_duration{scenario:orders}, http_req_duration{scenario:quotes}' have been crossed"
+Métricas internas na janela do teste (35s):
+  propagação da cotação p95 (ms): 448.6
+  propagação da cotação p99 (ms): 783.3
+  espera no motor p95 (ms):       101.8
+  latência no Kong p95 (ms):      628.063
+=== 300 ordens/s
+Taxa pedida: 300 ordens/s por 30s
+Ordens aceitas: 6495 (210/s), recusadas: 0
+Iterações descartadas (k6 sem VU livre): 2901
+POST /api/orders  p50 1007.1 ms  p95 2200.4 ms  p99 2636.7 ms
+GET /api/quotes   p95 1058.4 ms
+WebSocket: 77713 cotações recebidas, idade p95 1382 ms
+time="2026-12-10T17:16:51Z" level=error msg="thresholds on metrics 'http_req_duration{scenario:orders}, http_req_duration{scenario:quotes}' have been crossed"
+Métricas internas na janela do teste (34s):
+  propagação da cotação p95 (ms): 817.9
+  propagação da cotação p99 (ms): 988.2
+  espera no motor p95 (ms):       154.0
+  latência no Kong p95 (ms):      1958.02
+FIM
