@@ -1,112 +1,156 @@
 # Plataforma de Negociação de Ativos
- 
+
 Projeto Final de Engenharia de Sistemas Distribuídos (2026.2).
- 
-Plataforma de negociação de ativos (no estilo das exchanges de criptomoedas) em que **cada negociação atualiza o preço do ativo**. O sistema precisa manter um preço correto mesmo recebendo ordens simultâneas do mesmo ativo em servidores diferentes, e explora na prática o dilema **consistência x disponibilidade** (teorema CAP).
- 
-> Status: **Projeto 02, documentação inicial** (06/11/2026).
- 
+
+Uma plataforma de negociação de ativos, no estilo das exchanges de criptomoedas, em que **cada negociação atualiza o preço do ativo**. O preço precisa continuar correto quando ordens do mesmo ativo chegam ao mesmo tempo em servidores diferentes. O projeto explora na prática o dilema **consistência x disponibilidade** do teorema CAP.
+
+> Status: **Projeto 03, entrega final** (11/12/2026). Documento da entrega: [docs/ENTREGA-03.md](docs/ENTREGA-03.md).
+
 ## Problema
- 
-Com vários servidores processando ordens do mesmo ativo ao mesmo tempo, surgem:
- 
-- **Atualização perdida:** duas negociações paralelas leem o mesmo preço e uma sobrescreve a outra.
-- **Preços divergentes:** clientes em servidores diferentes veem valores diferentes.
+
+Quando vários servidores processam ordens do mesmo ativo ao mesmo tempo, aparecem três problemas:
+
+- **Atualização perdida:** duas negociações paralelas leem o mesmo preço e uma sobrescreve a outra. No nosso experimento, 93% das atualizações se perderam.
+- **Preços divergentes:** clientes ligados a servidores diferentes veem valores diferentes.
 - **Saldo gasto duas vezes:** ordens simultâneas usam o mesmo saldo.
+
 ## Decisão central: consistência x disponibilidade
- 
-| Caminho | Escolha | Como | Custo aceito |
+
+| Caminho | Escolha | Como | Custo aceito (medido) |
 | --- | --- | --- | --- |
-| Execução de ordens e preço | Consistência (CP) | Cada ativo tem um único dono: partição do Kafka + *consumer group* ([ADR-001](docs/adr/0001-dono-unico-por-ativo.md)) | Ativo sem execução por alguns segundos durante o failover |
-| Saldo das carteiras | Consistência (ACID) | Reserva atômica no PostgreSQL + *Transactional Outbox* ([ADR-003](docs/adr/0003-reserva-acid-e-outbox.md)) | Ordem recusada se o banco estiver fora |
-| Consulta de cotações | Disponibilidade (AP) | Visão materializada no Redis + cache local ([ADR-002](docs/adr/0002-cotacoes-eventualmente-consistentes.md)) | Cotação pode chegar alguns ms atrasada |
- 
-Se o motor dono de um ativo cair, **só os ativos daquela partição** ficam sem execução até o Kafka redistribuí-la. A nova dona reconstrói o livro por replay do log ([ADR-004](docs/adr/0004-replay-deterministico.md)).
- 
+| Execução de ordens e preço | Consistência (CP) | Cada ativo tem um único dono: partição do Kafka + *consumer group* ([ADR-001](docs/adr/0001-dono-unico-por-ativo.md)) | 14 a 17 s sem execução para os ativos da partição cujo motor caiu |
+| Saldo das carteiras | Consistência (ACID) | Reserva atômica no PostgreSQL + *Transactional Outbox* ([ADR-003](docs/adr/0003-reserva-acid-e-outbox.md)) | Ordem recusada (503) com o banco fora; ~200 ordens/s limitadas pelo `fsync` |
+| Consulta de cotações | Disponibilidade (AP) | Visão materializada no Redis + cache local ([ADR-002](docs/adr/0002-cotacoes-eventualmente-consistentes.md)) | Cotação chega com p95 de 365–450 ms; marcada como `stale` se o Redis cair |
+
+Se o motor dono de um ativo cair, **só os ativos daquela partição** ficam sem execução até o Kafka redistribuí-la. A nova dona reconstrói o livro relendo o log ([ADR-004](docs/adr/0004-replay-deterministico.md)).
+
 ## Arquitetura
- 
+
 ![C4 nível 2](docs/architecture/c4-containers.svg)
- 
-- [Documento da Entrega 2](docs/ENTREGA-02.md): C4 níveis 1 e 2, stack, padrões, ambiente e responsabilidades.
-- [ADRs](docs/adr/): 5 decisões arquiteturais.
-- [Diagramas](docs/architecture/): fontes `.dot` (Graphviz) e `.mmd` (Mermaid) e os SVGs gerados.
-## Padrões arquiteturais
- 
-| Padrão | Área |
-| --- | --- |
-| Database Sharding e Consistent Hashing | Escalabilidade |
-| Queues, PubSub e Messaging Fanout | Escalabilidade |
-| Strong vs Eventual Consistency | Confiabilidade |
-| ACID | Confiabilidade |
-| Event Sourcing | Confiabilidade |
-| Transactional Outbox | Confiabilidade |
-| CQRS e Materialized View | Desempenho |
-| Caching e Load Shedding | Desempenho |
-| API Gateway (JWT), Rate Limit e Zero Trust | Segurança |
- 
-Lista completa, com onde cada padrão é aplicado, na seção 5 do [documento da entrega](docs/ENTREGA-02.md).
- 
+
+| Serviço | Réplicas | Papel |
+| --- | --- | --- |
+| `order-service` | 2 | Recebe ordens, reserva saldo, outbox e relay para o Kafka, liquidação em lote com DLQ, emissor de JWT de demonstração |
+| `matching-engine` | 3 | Casa as ordens das partições que possui; replay determinístico ao receber uma partição |
+| `quote-service` | 2 | Projeta as negociações no Redis; REST e WebSocket; cache local se o Redis cair |
+| `naive-service` | 3 | Grupo de controle do experimento: preço atualizado sem coordenação |
+
+Também sobem Kong (gateway), Kafka, PostgreSQL, Redis, Prometheus, Grafana e Jaeger: 18 containers ao todo.
+
+- [Documento da Entrega 3](docs/ENTREGA-03.md): itens da entrega, arquitetura, padrões, roteiro da apresentação, lições aprendidas.
+- [ADRs](docs/adr/): 8 decisões arquiteturais, com os resultados medidos.
+- [Trade-offs](docs/TRADE-OFFS.md) e [plano e resultados dos testes](docs/TESTES.md).
+- [Diagramas](docs/architecture/): C4 níveis 1 e 2, sequência do fluxo de ordem e do failover.
+
 ## Stack
- 
+
 | Camada | Tecnologia |
 | --- | --- |
-| Serviços | Go 1.24 |
-| API Gateway | Kong 3.8 (DB-less) |
-| Eventos e particionamento | Apache Kafka 3.8 (KRaft) |
-| Dados | PostgreSQL 16 (carteiras) e Redis 7 (cotações) |
+| Serviços | Go 1.26 (franz-go, pgx, go-redis) |
+| API Gateway | Kong 3.8 (DB-less): JWT, rate limit, `X-Request-ID` |
+| Eventos e particionamento | Apache Kafka 3.8 (KRaft), 6 partições, chave = ativo |
+| Dados | PostgreSQL 16 (carteiras) e Redis 7.4 (cotações) |
 | Tempo real | WebSocket |
-| Observabilidade | Prometheus, Grafana e Jaeger |
-| Testes | go test, k6 (carga) e Toxiproxy (falhas de rede) |
-| Infra | Docker Compose e GitHub Actions |
- 
+| Observabilidade | Prometheus, Grafana (dashboard provisionado) e Jaeger |
+| Testes | go test (unitário, fuzz, integração, e2e), k6 (carga), `docker network disconnect` e `docker kill` (falhas) |
+| Infra e segurança | Docker Compose, GitHub Actions, govulncheck, Trivy, SBOM CycloneDX, imagens distroless não-root |
+
 As justificativas estão no [ADR-005](docs/adr/0005-stack-go-kafka-kong.md).
- 
-## Critérios de sucesso
- 
-| Critério | Meta |
-| --- | --- |
-| Zero atualizações perdidas | Preço final igual ao recalculado a partir do log de eventos |
-| Comparação com versão ingênua | Versão sem coordenação perde atualizações; a proposta, zero |
-| Saldo nunca negativo | 0 carteiras negativas com ordens simultâneas |
-| Latência de execução | p95 < 100 ms |
-| Vazão | 2.000 ordens/s em 10 ativos |
-| Atraso da cotação | p95 < 500 ms até o cliente |
-| Custo da consistência | Ativo volta a negociar em < 15 s após queda do seu motor; demais não são afetados |
-| Partição de rede | Cotações continuam disponíveis; ordens afetadas ficam pendentes ou são recusadas (503), nunca divergentes |
- 
+
 ## Como executar
- 
-Pré-requisitos: Docker com Compose v2.20 ou superior e Go 1.24.
- 
+
+Pré-requisitos: Docker com Compose v2.20 ou superior, `make` e Go 1.26 (este só para os testes fora dos containers). Reserve uns 6 GB de memória para o Docker.
+
 ```bash
-make up      # Kafka, PostgreSQL, Redis, Kong, Prometheus, Grafana e Jaeger
-make ps      # todos os containers devem ficar "healthy"
-make topics  # tópicos orders e trades com 6 partições
-make test    # testes unitários do livro de ofertas
-make down
+cp .env.example .env   # troque JWT_SECRET e as senhas fora do ambiente local
+make up-app            # sobe os 18 containers e espera todos ficarem saudáveis (alguns minutos na primeira vez)
+make smoke             # fluxo completo pelo gateway: token, ordem, negociação, liquidação, cotação
 ```
- 
-| Serviço | Endereço |
+
+Se as portas 5432 ou 6379 já estiverem em uso na sua máquina, mude `POSTGRES_PORT` e `REDIS_PORT` no `.env`.
+
+### Usando a API
+
+Usuários de demonstração: `alice`, `bob`, `carol`, `dave` e `trader0001` a `trader2000`. Senha: `DEMO_PASSWORD` (padrão `demo`).
+
+```bash
+TOKEN=$(curl -s localhost:8000/api/auth/token -d '{"user_id":"alice","password":"demo"}' | jq -r .access_token)
+
+curl -s localhost:8000/api/orders -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: pedido-1" \
+  -d '{"symbol":"BTC","side":"SELL","price":35000000,"qty":1}'           # 202 Accepted; repetir a chave devolve 200
+
+curl -s localhost:8000/api/wallet  -H "Authorization: Bearer $TOKEN"
+curl -s localhost:8000/api/quotes/BTC                                    # cotações são públicas
+websocat "ws://localhost:8000/ws?symbols=BTC,ETH"                        # cotações em tempo real
+```
+
+Preços e saldos são inteiros em centavos.
+
+| Endereço | O quê |
 | --- | --- |
-| API Gateway (Kong) | http://localhost:8000 |
-| Grafana | http://localhost:3000 |
-| Prometheus | http://localhost:9090 |
-| Jaeger | http://localhost:16686 |
- 
-Os serviços da aplicação (`order-service`, `matching-engine`, `quote-service`, `naive-service`) já estão descritos em `compose/app.yml`, no perfil `app`. Eles entram no ambiente com `make up-app` à medida que o código for implementado (Entrega 3).
- 
+| http://localhost:8000 | API Gateway (Kong) |
+| http://localhost:3000 | Grafana, dashboard "Exchange" (acesso anônimo, somente leitura) |
+| http://localhost:9090 | Prometheus |
+| http://localhost:16686 | Jaeger |
+
+### Testes
+
+| Comando | O que faz | Precisa do ambiente? |
+| --- | --- | --- |
+| `make test` | Unitários com `-race` (livro de ofertas, motor, JWT, cotações) | Não |
+| `make fuzz` | Fuzz do livro de ofertas por 60 s | Não |
+| `make test-integration` | Reserva, idempotência, liquidação e DLQ no PostgreSQL; script Lua no Redis | Sim (`make up`) |
+| `make test-e2e` | 600 ordens concorrentes pelo gateway e conferência dos invariantes | Sim (`make up-app`) |
+| `make verify` | Confere log x liquidação x cotação x carteiras | Sim |
+| `make experiment` | Atualização perdida: `naive` x `atomic` | Sim |
+| `make load RATE=200 DURATION=60s` | Teste de carga com k6 e métricas internas do Prometheus | Sim |
+| `make chaos-engine` | Mata uma instância do motor com carga e mede o failover | Sim |
+| `make chaos-partition` | Isola Redis, Kafka e PostgreSQL da rede, um por vez | Sim |
+| `make up-bench` | Sobe o ambiente com o PostgreSQL em memória, para medir a arquitetura sem o disco | — |
+
+Para desligar: `make down` (apaga também os volumes; na próxima subida o banco volta ao estado inicial).
+
+## Resultados
+
+Medidos em 10/12/2026, num notebook com Docker Desktop (WSL2). Detalhes e saídas brutas em [docs/TESTES.md](docs/TESTES.md) e [docs/resultados/](docs/resultados/).
+
+| Critério | Meta | Resultado |
+| --- | --- | --- |
+| Zero atualizações perdidas | Preço final = recalculado do log | **Atingido**: `make verify` depois de cada teste |
+| Comparação com versão ingênua | Ingênua perde; proposta, zero | **Atingido**: ingênua perdeu 2.802 de 3.000 (93%); proposta, 0 |
+| Saldo nunca negativo | 0 carteiras negativas | **Atingido**: 200 ordens simultâneas sobre R$ 500 aceitam exatamente 50 |
+| Atraso da cotação | p95 < 500 ms | **Atingido** abaixo da saturação: 365–450 ms |
+| Custo da consistência | Ativo volta em < 15 s; demais não param | **Parcial**: 14,0 s e 17,1 s em duas rodadas; os demais não param |
+| Partição de rede | Cotações disponíveis; ordens 503, nunca divergentes | **Atingido** para Redis, Kafka e PostgreSQL |
+| Vazão | 2.000 ordens/s | **Não atingido**: ~200/s com disco real, limitado pelo `fsync` do banco (17 ms nesta máquina) |
+| Latência de execução | p95 < 100 ms | **Não atingido** nesta máquina: aceite com p95 de 575–864 ms a 100–200 ordens/s |
+
+## CI/CD e segurança
+
+- **`ci`**: formatação, `go vet`, testes com `-race`, fuzz, testes de integração com PostgreSQL e Redis reais. Depois sobe o ambiente completo e roda smoke, e2e, uma carga curta (200 ordens/s por 30 s) e o verificador de invariantes.
+- **`security`**: `govulncheck`, Trivy no repositório e em cada imagem (falha em HIGH/CRITICAL com correção disponível) e SBOM CycloneDX por serviço ([ADR-008](docs/adr/0008-supply-chain-e-pipeline.md)).
+- **Zero Trust:** o Kong valida o JWT e cada serviço valida de novo. Imagens distroless, usuário não-root, sem shell.
+
 ## Estrutura
- 
+
 ```
-docker-compose.yml   inclui os arquivos de compose/
-compose/             infra, borda (Kong), observabilidade e aplicação
-deploy/              configuração do Kong, Prometheus e Grafana
-migrations/          esquema do banco e dados de demonstração
-internal/domain      tipos de ordem e negociação
-internal/orderbook   livro de ofertas (prioridade preço-tempo) e testes
-docs/                documento da entrega, ADRs e diagramas
-.github/workflows/   CI (testes, migrations, compose) e segurança
+cmd/                 order-service, matching-engine, quote-service, naive-service e verify
+internal/orders      reserva, outbox, relay, liquidação, API de ordens
+internal/engine      motor determinístico por partição (replay, IDs, seq)
+internal/orderbook   livro de ofertas (prioridade preço-tempo)
+internal/quotes      visão no Redis (Lua), cache local, WebSocket
+internal/naive       grupo de controle do experimento
+internal/platform    HTTP, métricas, healthcheck, desligamento gracioso
+internal/auth        JWT
+internal/kafkax      produtor e consumidor do Kafka
+test/e2e             teste ponta a ponta pelo gateway
+loadtest/            cenários do k6
+scripts/             smoke, carga, experimento, caos, verificação
+migrations/          esquema e dados de demonstração e de carga
+compose/, deploy/    Compose por camada; Kong, Prometheus, Grafana
+docs/                documento da entrega, ADRs, trade-offs, testes, diagramas
 ```
+
 ## Equipe
 
 | Integrante | GitHub | Responsabilidade |
@@ -120,4 +164,23 @@ docs/                documento da entrega, ADRs e diagramas
 
 | Ferramenta | Onde atuou | Como foi orientada |
 | --- | --- | --- |
-| Claude (Anthropic) | Rascunho da proposta da Entrega 1, rascunho deste documento (C4, ADRs, stack, padrões, roteiro), dos arquivos de ambiente (Compose, CI) e do esqueleto de código | Recebeu o documento de definição do projeto, a proposta da equipe e a descrição do tema |
+| Claude (Anthropic), no chat | Entregas 1 e 2: escolha do tema, rascunho da proposta, do documento da Entrega 2 (C4, ADRs 001–005, stack, padrões, roteiro), dos arquivos de ambiente (Compose, CI) e do esqueleto de código | Recebeu o documento de definição do projeto, a proposta aprovada da equipe e a descrição do tema |
+| Claude Code (agente da Anthropic, modelo Claude Opus) | Entrega 3: implementação dos quatro serviços e do verificador, testes (unitários, integração, e2e, carga, caos), scripts, CI, ADRs 006–008, atualização dos ADRs 001–005, trade-offs, plano e resultados dos testes, este README | Trabalhou no repositório, numa sessão conduzida por um integrante: recebeu a definição do projeto, a documentação da Entrega 2 (que fixava a arquitetura e as metas) e o checklist do Projeto 03. Rodou o ambiente e os testes na máquina do integrante; os números publicados são as saídas desses testes, guardadas em `docs/resultados/` |
+
+**Avaliação da equipe.**
+
+*O que funcionou.* A IA acelerou muito a implementação: em pouco tempo havia código seguindo as decisões dos ADRs, com testes. O mais útil foi rodar o sistema de verdade e medir. Os testes de carga e de falha encontraram seis defeitos (TESTES.md, seção 7). Um deles vinha da Entrega 2, também escrita com IA, e nenhuma revisão tinha percebido: o log do Kafka estava fora do volume persistente.
+
+*O que precisou ser corrigido.* Várias versões iniciais estavam erradas e só os testes mostraram:
+- a liquidação de uma negociação por transação não aguentava a carga;
+- um teste de integração, rodando contra o ambiente no ar, criou uma negociação impossível que travou o consumidor, e por isso surgiu a DLQ;
+- o primeiro teste de queda do motor media o tempo errado, porque o Docker reiniciava o container sozinho;
+- um script de partição ficou preso esperando um preço que a carga de fundo alterava.
+
+Também foi preciso cortar afirmações sem medição: o texto de um ADR dizia quanto tempo o replay levava antes de esse tempo ter sido medido.
+
+*O que foi descartado ou ficou de fora.* O Toxiproxy, previsto na Entrega 2, foi trocado por `docker network disconnect`, que reproduz a partição sem mais um componente. A meta de 2.000 ordens/s não foi atingida. Preferimos publicar o número real (~200/s) e a causa medida a desligar a durabilidade do banco para bater a meta.
+
+*Riscos.* Código gerado rápido demais pode passar sem ser entendido por quem o assina. Por isso cada integrante revisou e enviou os arquivos da própria frente, e a apresentação cobre o funcionamento de cada parte.
+
+> **Grupo:** revisem e ajustem esta avaliação antes da entrega. Ela precisa refletir a opinião de vocês.
