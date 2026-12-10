@@ -162,16 +162,38 @@ docs/                documento da entrega, ADRs, trade-offs, testes, diagramas
 
 ## Ferramentas de IA utilizadas
 
-| Ferramenta | Onde atuou | Como foi orientada |
+### Ferramentas
+
+O grupo usou duas ferramentas da Anthropic como apoio. As decisões do projeto foram todas do grupo: o tema, a arquitetura, as tecnologias, o que testar e como interpretar os resultados. A IA ajudou a executá-las.
+
+- **Claude, no chat:** apoio na redação e na organização dos documentos das Entregas 1 e 2.
+- **Claude Code (modelo Claude Opus):** assistente no repositório durante a Entrega 3. Escreveu partes do código e dos testes seguindo as decisões do grupo registradas nos ADRs, executou os testes, preparou rascunhos da documentação e ajudou no envio dos arquivos ao GitHub.
+
+### Onde cada ferramenta atuou
+
+| Parte do trabalho | O que ficou com o grupo | Apoio da IA |
 | --- | --- | --- |
-| Claude (Anthropic), no chat | Entregas 1 e 2: escolha do tema, rascunho da proposta, do documento da Entrega 2 (C4, ADRs 001–005, stack, padrões, roteiro), dos arquivos de ambiente (Compose, CI) e do esqueleto de código | Recebeu o documento de definição do projeto, a proposta aprovada da equipe e a descrição do tema |
-| Claude Code (agente da Anthropic, modelo Claude Opus) | Entrega 3: implementação dos quatro serviços e do verificador, testes (unitários, integração, e2e, carga, caos), scripts, CI, ADRs 006–008, atualização dos ADRs 001–005, trade-offs, plano e resultados dos testes, este README | Trabalhou no repositório, numa sessão conduzida por um integrante: recebeu a definição do projeto, a documentação da Entrega 2 (que fixava a arquitetura e as metas) e o checklist do Projeto 03. Rodou o ambiente e os testes na máquina do integrante; os números publicados são as saídas desses testes, guardadas em `docs/resultados/` |
+| Tema e proposta (Entrega 1) | Escolha do tema, do escopo e do problema a resolver | Claude (chat): levantamento de opções e rascunho do texto (análise, redação) |
+| Arquitetura (Entrega 2): C4, ADRs 001–005, stack, padrões | As decisões de arquitetura registradas nos ADRs e o plano de validação de cada uma | Claude (chat): rascunho do documento e dos diagramas (documentação) |
+| Ambiente e esqueleto de código (Entrega 2) | Serviços, stack e infraestrutura definidos no ADR-005 | Claude (chat): arquivos do Compose, do CI e do esqueleto de código (geração de código) |
+| Serviços e verificador de invariantes (Entrega 3) | Decisões de comportamento e de design, registradas nos ADRs; cada arquivo lido e enviado pela pessoa responsável pela frente | Claude Code: escrita de partes da implementação, seguindo essas decisões (geração de código) |
+| Testes de integração, e2e, carga e caos | O que validar e as metas, definidos nos ADRs da Entrega 2; interpretação dos resultados | Claude Code: escrita de partes dos testes, execução e coleta dos números (testes, análise) |
+| Documentação da Entrega 3: ADRs, trade-offs, testes, documento da entrega e README | Revisão e aprovação dos textos | Claude Code: rascunhos (documentação, redação) |
+| Envio ao repositório | Plano de commits, leitura de cada arquivo, revisão por outro integrante e merge | Claude Code: comparação de cada arquivo com a versão da `main`, resumo das mudanças, branches e pull requests (revisão) |
 
-**Avaliação da equipe.**
+### Como a IA foi orientada
 
-*O que funcionou.* A IA acelerou muito a implementação: em pouco tempo havia código seguindo as decisões dos ADRs, com testes. O mais útil foi rodar o sistema de verdade e medir. Os testes de carga e de falha encontraram seis defeitos (TESTES.md, seção 7). Um deles vinha da Entrega 2, também escrita com IA, e nenhuma revisão tinha percebido: o log do Kafka estava fora do volume persistente.
+A IA trabalhou com material produzido pelo grupo:
 
-*O que precisou ser corrigido.* Várias versões iniciais estavam erradas e só os testes mostraram:
+- **Contexto fornecido:** o documento de definição do tema do projeto e seus detalhamentos.
+- **As decisões eram do grupo:** a IA implementava o que o grupo tinha decidido nos ADRs, sem redecidir. Mudanças de rumo, como trocar o Toxiproxy por `docker network disconnect`, também foram decisões do grupo.
+- **Só números medidos:** os resultados publicados são saídas de testes executados no ambiente, guardadas em `docs/resultados/`.
+
+### Avaliação
+
+**O que funcionou.** A IA acelerou a implementação: com as decisões do grupo já registradas nos ADRs, ela ajudou a transformá-las em código e testes em pouco tempo, o que deixou mais tempo para testar o sistema sob carga e sob falhas. O mais útil foi rodar o sistema de verdade e medir. Os testes de carga e de falha encontraram seis defeitos (TESTES.md, seção 7). Um deles vinha da Entrega 2: o log do Kafka estava fora do volume persistente. No envio, comparar cada arquivo com a versão da `main` antes do commit deu um resumo do que mudava em cada um e encontrou inconsistências entre documentos, como uma referência de seção errada no `docs/ENTREGA-03.md`.
+
+**O que precisou ser corrigido.** Algumas versões iniciais de trechos gerados pela IA estavam erradas, e foram os testes que mostraram:
 - a liquidação de uma negociação por transação não aguentava a carga;
 - um teste de integração, rodando contra o ambiente no ar, criou uma negociação impossível que travou o consumidor, e por isso surgiu a DLQ;
 - o primeiro teste de queda do motor media o tempo errado, porque o Docker reiniciava o container sozinho;
@@ -179,8 +201,4 @@ docs/                documento da entrega, ADRs, trade-offs, testes, diagramas
 
 Também foi preciso cortar afirmações sem medição: o texto de um ADR dizia quanto tempo o replay levava antes de esse tempo ter sido medido.
 
-*O que foi descartado ou ficou de fora.* O Toxiproxy, previsto na Entrega 2, foi trocado por `docker network disconnect`, que reproduz a partição sem mais um componente. A meta de 2.000 ordens/s não foi atingida. Preferimos publicar o número real (~200/s) e a causa medida a desligar a durabilidade do banco para bater a meta.
-
-*Riscos.* Código gerado rápido demais pode passar sem ser entendido por quem o assina. Por isso cada integrante revisou e enviou os arquivos da própria frente, e a apresentação cobre o funcionamento de cada parte.
-
-> **Grupo:** revisem e ajustem esta avaliação antes da entrega. Ela precisa refletir a opinião de vocês.
+**O que foi descartado ou ficou de fora.** O Toxiproxy, previsto na Entrega 2, foi trocado por `docker network disconnect`, que reproduz a partição sem mais um componente. A meta de 2.000 ordens/s não foi atingida. Preferimos publicar o número real (~200/s) e a causa medida a desligar a durabilidade do banco para bater a meta.
