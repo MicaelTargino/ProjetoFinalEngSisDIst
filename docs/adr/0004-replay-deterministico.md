@@ -1,6 +1,6 @@
 # ADR-004: Estado do motor reconstruído por replay determinístico (Event Sourcing)
 
-- **Status:** aceito
+- **Status:** aceito e validado (Entrega 3)
 - **Data:** 06/11/2026
 
 ## Contexto
@@ -42,3 +42,18 @@ O resultado é um efeito *exactly-once* com um mecanismo *at-least-once*: determ
 ## Como será validado
 
 `TestReplayProducesIdenticalTrades`, `TestFailoverContinuesWhereOldOwnerStopped`, `TestSeqHasNoGapsPerSymbol` e `TestDuplicateOrderIsIgnored`. Na Entrega 3, `make chaos-engine` mede o tempo de failover com carga.
+
+## Resultados (Entrega 3)
+
+| Validação | Resultado |
+| --- | --- |
+| `TestReplayProducesIdenticalTrades`, `TestSeqHasNoGapsPerSymbol`, `TestDuplicateOrderIsIgnored` | Passam (2.000 a 3.000 ordens aleatórias, com duplicatas) |
+| `TestFailoverContinuesWhereOldOwnerStopped` | A união do que o dono antigo e a dona nova publicaram é igual ao que um único motor publicaria |
+| `TestRepublishAfterCrashUsesSameIDs` | Publicou até 300, confirmou até 250: a dona nova republica 250–299 com os **mesmos IDs e seq**, que os consumidores descartam |
+| `make chaos-engine` | Depois do `SIGKILL` com carga, `make verify` confirma: seq de 1 a N sem lacunas em todos os ativos e cada negociação liquidada uma vez |
+
+**Implementação:** o franz-go chama `AdjustFetchOffsetsFn` com os offsets confirmados das partições recebidas. O motor guarda esse valor como limite do replay e manda o consumo começar do início do log. Só confirma offsets que já passaram desse limite, para o offset do grupo nunca andar para trás durante um replay.
+
+**Defeito encontrado nos testes:** o volume do Kafka estava montado em `/var/lib/kafka/data`, mas a imagem gravava em `/tmp/kafka-logs`. O log de ordens (a fonte da verdade deste ADR) sumia ao recriar o container. Corrigido com `KAFKA_LOG_DIRS` em `compose/infra.yml`.
+
+**Tempo de replay:** o motor registra quanto cada replay levou. No teste de queda, as 252 ordens de uma partição foram relidas em 0,11–0,20 s, uma fração pequena dos 14–17 s do failover (dominado pelo *session timeout* e pelo rebalance). O tempo cresce com o log, por isso **snapshots** continuam como próximo passo.

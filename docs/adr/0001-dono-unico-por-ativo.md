@@ -1,6 +1,6 @@
 # ADR-001: Um único dono por ativo para executar ordens (consistência na escrita)
 
-- **Status:** aceito
+- **Status:** aceito e validado (Entrega 3)
 - **Data:** 06/11/2026
 - **Decisores:** equipe completa
 
@@ -49,3 +49,15 @@ A execução de ordens é **CP**: cada ativo tem exatamente uma instância do mo
 - Teste de integração `TestConcurrentOrdersKeepInvariants`: conservação de saldo e sequência sem lacunas.
 - Experimento comparativo `make experiment` (naive x atomic x arquitetura proposta).
 - Teste de resiliência `make chaos-engine`: tempo até todas as partições terem dono de novo.
+
+## Resultados (Entrega 3)
+
+| Validação | Resultado |
+| --- | --- |
+| `TestFailoverContinuesWhereOldOwnerStopped` | Passa: a dona nova continua exatamente de onde a antiga parou |
+| `TestConcurrentOrdersKeepInvariants` (e2e, 600 ordens concorrentes pelo gateway) | Passa: seq sem lacunas, nenhuma liquidação duplicada, nenhum saldo negativo |
+| `make experiment` (3.000 negociações, 50 clientes, 3 réplicas) | Sem coordenação: **2.802 atualizações perdidas (93%)**. `UPDATE` atômico: 0. Arquitetura proposta: 0 (`make verify` confere o preço do Redis contra o log) |
+| `make chaos-engine` (`SIGKILL` numa instância durante a carga) | As 6 partições voltam a ter dono em **14,0 s** e **17,1 s** (duas rodadas; meta: < 15 s, **não garantida**). Os ativos das outras partições não param |
+| Custo do dono único | O failover é o *session timeout* do grupo (6 s, o mínimo padrão do broker) mais o rebalance cooperativo, que variou de 8 a 11 s com a CPU disputada. O replay levou 0,1–0,2 s. Próximo passo: *session timeout* de 3 s no broker |
+
+Detalhes e números brutos em [TESTES.md](../TESTES.md).
