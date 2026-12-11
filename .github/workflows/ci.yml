@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   test:
-    name: build e testes
+    name: build e testes unitários
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,8 +17,8 @@ jobs:
         with: { go-version-file: go.mod }
       - name: Formatação
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
-      - name: Vet
-        run: go vet ./...
+      - name: Vet (inclui os testes de integração e e2e)
+        run: go vet ./... && go vet -tags integration ./... && go vet -tags e2e ./...
       - name: Testes unitários (com detector de race)
         run: go test -race -coverprofile=coverage.out ./...
       - name: Fuzz do livro de ofertas
@@ -26,8 +26,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: coverage, path: coverage.out }
 
-  migrations:
-    name: migrations no PostgreSQL
+  integration:
+    name: integração (PostgreSQL e Redis reais)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -35,26 +35,50 @@ jobs:
         env: { POSTGRES_USER: exchange, POSTGRES_PASSWORD: exchange, POSTGRES_DB: exchange }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U exchange" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
       - name: Aplicar migrations
-        run: psql postgres://exchange:exchange@localhost:5432/exchange -v ON_ERROR_STOP=1 -f migrations/001_init.sql
+        run: |
+          for f in migrations/*.sql; do
+            psql postgres://exchange:exchange@localhost:5432/exchange -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+      - name: Testes de integração
+        env:
+          TEST_DATABASE_URL: postgres://exchange:exchange@localhost:5432/exchange
+          TEST_REDIS_ADDR: localhost:6379
+        run: go test -race -count=1 -tags integration -v ./internal/...
 
-  compose:
-    name: ambiente (docker compose)
+  e2e:
+    name: ambiente completo (smoke, e2e, carga e invariantes)
     runs-on: ubuntu-latest
+    needs: [test]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
       - run: cp .env.example .env
       - name: Validar arquivos do Compose
         run: docker compose config -q && docker compose --profile app config -q
-      - name: Subir a infraestrutura e esperar ficar saudável
-        run: docker compose up -d --wait --wait-timeout 180 kafka postgres redis kong prometheus grafana
-      - name: Conferir tópicos do Kafka
-        run: |
-          docker compose up kafka-init
-          docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list | grep -x orders
+      - name: Subir os 18 containers e esperar ficarem saudáveis
+        run: docker compose --profile app up -d --build --wait --wait-timeout 300
+      - name: Smoke test pelo gateway
+        run: bash scripts/smoke.sh
+      - name: Teste ponta a ponta (ordens concorrentes e invariantes)
+        run: make test-e2e
+      - name: Teste de carga curto (k6, 200 ordens/s por 30 s)
+        run: bash scripts/loadtest.sh 200 30s
+      - name: Invariantes depois da carga
+        run: make verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: resultados-k6, path: docs/resultados/k6-*.json, if-no-files-found: ignore }
       - if: failure()
-        run: docker compose ps && docker compose logs --tail=100
+        run: docker compose --profile app ps && docker compose --profile app logs --tail=200
       - if: always()
-        run: docker compose down -v
+        run: docker compose --profile app down -v
