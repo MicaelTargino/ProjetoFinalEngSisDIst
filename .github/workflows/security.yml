@@ -60,4 +60,6 @@ jobs:
           format: cyclonedx
           output: sbom-${{ matrix.service }}.cdx.json
       - uses: actions/upload-artifact@v4
-        with: { name: sbom-${{ matrix.service }}, path: sbom-${{ matrix.service }}.cdx.json }
+        with:
+          name: sbom-${{ matrix.service }}
+          path: sbom-${{ matrix.service }}.cdx.json
