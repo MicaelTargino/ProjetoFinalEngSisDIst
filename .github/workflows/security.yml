@@ -32,3 +32,32 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           skip-files: .env.example,deploy/kong/kong.yml # segredos de desenvolvimento documentados
+
+  # Supply chain: cada imagem de serviço é construída, varrida e ganha um SBOM
+  # (lista de tudo o que vai dentro dela, no formato CycloneDX).
+  images:
+    name: imagem ${{ matrix.service }} (scan e SBOM)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [order-service, matching-engine, quote-service, naive-service]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (distroless, não-root)
+        run: docker build --build-arg SERVICE=${{ matrix.service }} -t exchange/${{ matrix.service }}:${{ github.sha }} .
+      - name: Scan de vulnerabilidades da imagem
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: exchange/${{ matrix.service }}:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: SBOM (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: exchange/${{ matrix.service }}:${{ github.sha }}
+          format: cyclonedx
+          output: sbom-${{ matrix.service }}.cdx.json
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom-${{ matrix.service }}, path: sbom-${{ matrix.service }}.cdx.json }
