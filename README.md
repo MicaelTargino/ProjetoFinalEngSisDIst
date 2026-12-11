@@ -179,7 +179,7 @@ O grupo usou duas ferramentas da Anthropic como apoio. As decisões do projeto f
 | Serviços e verificador de invariantes (Entrega 3) | Decisões de comportamento e de design, registradas nos ADRs; cada arquivo lido e enviado pela pessoa responsável pela frente | Claude Code: escrita de partes da implementação, seguindo essas decisões (geração de código) |
 | Testes de integração, e2e, carga e caos | O que validar e as metas, definidos nos ADRs da Entrega 2; interpretação dos resultados | Claude Code: escrita de partes dos testes, execução e coleta dos números (testes, análise) |
 | Documentação da Entrega 3: ADRs, trade-offs, testes, documento da entrega e README | Revisão e aprovação dos textos | Claude Code: rascunhos (documentação, redação) |
-| Envio ao repositório | Plano de commits, leitura de cada arquivo, revisão por outro integrante e merge | Claude Code: comparação de cada arquivo com a versão da `main`, resumo das mudanças, branches e pull requests (revisão) |
+| Envio ao repositório | Divisão dos commits por frente, leitura de cada arquivo, aprovação por outro integrante e decisão de cada merge | Claude Code: rascunho do plano de commits por autor, comparação de cada arquivo com a versão da `main`, resumo das mudanças, branches e pull requests e, quando o integrante pedia, o merge dos PRs dele depois de aprovados (revisão, automação do git) |
 
 ### Como a IA foi orientada
 
@@ -191,14 +191,15 @@ A IA trabalhou com material produzido pelo grupo:
 
 ### Avaliação
 
-**O que funcionou.** A IA acelerou a implementação: com as decisões do grupo já registradas nos ADRs, ela ajudou a transformá-las em código e testes em pouco tempo, o que deixou mais tempo para testar o sistema sob carga e sob falhas. O mais útil foi rodar o sistema de verdade e medir. Os testes de carga e de falha encontraram seis defeitos (TESTES.md, seção 7). Um deles vinha da Entrega 2: o log do Kafka estava fora do volume persistente. No envio, comparar cada arquivo com a versão da `main` antes do commit deu um resumo do que mudava em cada um e encontrou inconsistências entre documentos, como uma referência de seção errada no `docs/ENTREGA-03.md`.
+**O que funcionou.** A IA acelerou a implementação: com as decisões do grupo já registradas nos ADRs, ela ajudou a transformá-las em código e testes em pouco tempo, o que deixou mais tempo para testar o sistema sob carga e sob falhas. O mais útil foi rodar o sistema de verdade e medir. Os testes de carga e de falha encontraram seis defeitos (TESTES.md, seção 7). Um deles vinha da Entrega 2: o log do Kafka estava fora do volume persistente. No envio, comparar cada arquivo com a versão da `main` antes do commit deu um resumo do que mudava em cada um e encontrou inconsistências entre documentos, como uma referência de seção errada no `docs/ENTREGA-03.md`. Rodar os exemplos de uso deste README contra o ambiente no ar mostrou que alguns estavam errados (o nome do campo da quantidade, o campo do token na resposta do login e autenticação pedida em rotas públicas); foram corrigidos antes da entrega.
 
 **O que precisou ser corrigido.** Algumas versões iniciais de trechos gerados pela IA estavam erradas, e foram os testes que mostraram:
 - a liquidação de uma negociação por transação não aguentava a carga;
 - um teste de integração, rodando contra o ambiente no ar, criou uma negociação impossível que travou o consumidor, e por isso surgiu a DLQ;
 - o primeiro teste de queda do motor media o tempo errado, porque o Docker reiniciava o container sozinho;
-- um script de partição ficou preso esperando um preço que a carga de fundo alterava.
+- um script de partição ficou preso esperando um preço que a carga de fundo alterava;
+- o script de carga do k6 tinha o segredo do JWT escrito no código; passou a lê-lo do `.env`.
 
-Também foi preciso cortar afirmações sem medição: o texto de um ADR dizia quanto tempo o replay levava antes de esse tempo ter sido medido.
+Também foi preciso cortar afirmações sem medição: o texto de um ADR dizia quanto tempo o replay levava antes de esse tempo ter sido medido. O motor passou a registrar a duração do replay, e o valor medido (0,11–0,20 s para 252 ordens) substituiu a estimativa. Da mesma forma, a recuperação do motor chegou a constar como atingida depois de uma única rodada (14,0 s); a segunda rodada deu 17,1 s, e o resultado passou a ser **parcial**.
 
-**O que foi descartado ou ficou de fora.** O Toxiproxy, previsto na Entrega 2, foi trocado por `docker network disconnect`, que reproduz a partição sem mais um componente. A meta de 2.000 ordens/s não foi atingida. Preferimos publicar o número real (~200/s) e a causa medida a desligar a durabilidade do banco para bater a meta.
+**O que foi descartado ou ficou de fora.** O Toxiproxy, previsto na Entrega 2, foi trocado por `docker network disconnect`, que reproduz a partição sem mais um componente. A meta de 2.000 ordens/s não foi atingida. Preferimos publicar o número real (~200/s) e a causa medida a desligar a durabilidade do banco para bater a meta. A varredura com o banco em memória, que tiraria o disco da conta, ficou inconclusiva: a máquina saturou de CPU e memória durante o teste, e os números ficaram registrados como inconclusivos (TESTES.md, seção 4.2), não como resultado.
